@@ -42,6 +42,8 @@ input::placeholder{color:var(--faint)}
 .hclock{font-family:var(--disp);font-size:17px;font-weight:600;letter-spacing:.04em;
   padding:3px 9px;border:1px solid var(--edge);border-radius:5px}
 .hclock.over{color:var(--amber);border-color:var(--amberDim)}
+.hclock.paused{color:var(--faint);border-color:var(--edgeSoft)}
+.hclock .pdot{font-size:11px;margin-right:5px;opacity:.9}
 
 #app{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .pad{padding:18px 16px 0}
@@ -65,11 +67,24 @@ input::placeholder{color:var(--faint)}
 .lastline{font-size:13px;color:var(--mute);margin-top:9px;padding-top:9px;border-top:1px solid var(--edgeSoft)}
 .done-card{opacity:.62}
 
+.notechip{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:6px 10px;
+  background:var(--panel);border:1px solid var(--edgeSoft);border-radius:7px;font-size:13px;color:var(--mute);
+  max-width:100%;text-align:left;line-height:1.35}
+.notechip .gear{color:var(--faint);flex:0 0 auto}
+.notechip.empty{color:var(--faint);border-style:dashed}
+.overload{display:flex;align-items:center;gap:8px;margin-top:9px;padding:8px 10px;
+  background:rgba(242,169,59,.07);border:1px solid var(--amberDim);border-radius:7px;
+  font-size:13px;color:var(--amber);line-height:1.35}
 .setrow{display:flex;align-items:center;gap:6px;height:46px;padding:0 8px;
   border:1px solid var(--edgeSoft);border-radius:8px;margin-bottom:6px;transition:background .16s,border-color .16s}
 .setrow.done{background:rgba(116,198,157,.06);border-color:rgba(116,198,157,.22)}
-.setnum{font-family:var(--disp);font-size:15px;font-weight:600;width:16px;text-align:center;color:var(--faint);flex:0 0 auto}
+.setnum{font-family:var(--disp);font-size:15px;font-weight:600;width:20px;height:34px;text-align:center;
+  color:var(--faint);flex:0 0 auto;border-radius:5px}
 .setrow.done .setnum{color:var(--pr)}
+.setrow.warm{border-style:dashed;opacity:.82}
+.setrow.warm .setnum{color:var(--faint);font-size:12px;letter-spacing:.06em}
+.setrow.warm.done{background:transparent;border-color:var(--edgeSoft)}
+.setrow.warm.done .check{background:var(--faint);border-color:var(--faint);color:var(--ink)}
 .num{height:34px;background:var(--panel);border:1px solid var(--edgeSoft);border-radius:6px;
   text-align:center;font-size:16px;font-weight:500;color:var(--chalk);min-width:0}
 .num:disabled{color:var(--mute);opacity:1;-webkit-text-fill-color:var(--mute)}
@@ -141,6 +156,13 @@ input::placeholder{color:var(--faint)}
 .tab{flex:1;height:56px;border-top:2px solid transparent;font-family:var(--disp);
   font-size:12px;font-weight:600;letter-spacing:.16em;color:var(--faint)}
 .tab.sel{color:var(--chalk);border-top-color:var(--amber)}
+.weekrow{display:flex;gap:7px;margin-top:12px}
+.wday{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+.wlbl{font-family:var(--disp);font-size:10px;letter-spacing:.1em;color:var(--faint)}
+.wpip{width:100%;height:26px;border-radius:5px;background:var(--panel);border:1px solid var(--edgeSoft)}
+.wpip.hit{background:var(--amber);border-color:var(--amber)}
+.wpip.today{border-color:var(--mute)}
+.wpip.hit.today{border-color:var(--chalk)}
 .empty{padding:60px 32px;text-align:center}
 .empty h3{font-family:var(--disp);font-size:25px;font-weight:600;color:var(--mute)}
 .empty p{color:var(--faint);font-size:14px;margin-top:10px;line-height:1.6}
@@ -179,7 +201,7 @@ calves:["Calf raise machine","Standing calf raise","Seated calf raise"]
 };
 function E(id,name,pattern,sets,lo,hi,rest){return{id:id,name:name,pattern:pattern,sets:sets,lo:lo,hi:hi,rest:rest};}
 var PROGRAMS={
-rebuild:{id:"rebuild",name:"3-Day Rebuild",note:"Alternate A and B. Any three days that fit the week.",days:[
+rebuild:{id:"rebuild",name:"3-Day Rebuild",target:3,note:"Alternate A and B. Any three days that fit the week.",days:[
  {id:"A",name:"Day A",exercises:[
   E("a1","Chest press machine","horizPush",3,8,12,90),
   E("a2","Lat pulldown, wide grip","vertPull",3,8,12,90),
@@ -194,7 +216,7 @@ rebuild:{id:"rebuild",name:"3-Day Rebuild",note:"Alternate A and B. Any three da
   E("b4","Seated leg curl","hamstring",2,10,15,60),
   E("b5","Rear delt fly, machine","rearDelt",2,15,20,60),
   E("b6","EZ bar curl","biceps",2,10,12,60)]}]},
-split5:{id:"split5",name:"5-Day Split",note:"One muscle per day. Straight sets, built to land near an hour.",days:[
+split5:{id:"split5",name:"5-Day Split",target:5,note:"One muscle per day. Straight sets, built to land near an hour.",days:[
  {id:"CH",name:"Chest",exercises:[
   E("c1","Smith bench press","horizPush",4,6,10,120),
   E("c2","Incline dumbbell press","horizPush",3,8,12,90),
@@ -224,14 +246,14 @@ split5:{id:"split5",name:"5-Day Split",note:"One muscle per day. Straight sets, 
 
 /* ================= STATE ================= */
 var S={tab:"train",programId:"rebuild",unit:"lb",sound:true,vibrate:true,
-  swaps:{},sessions:[],active:null,summary:null,timer:null,timerOpen:false,
+  swaps:{},notes:{},sessions:[],active:null,summary:null,timer:null,timerOpen:false,
   sheet:null,openHist:null,progSel:null,confirmErase:false,copied:false};
 
 function load(){
   try{
     var a=JSON.parse(localStorage.getItem("stack.app")||"null");
     if(a){["programId","unit","sound","vibrate"].forEach(function(k){if(a[k]!==undefined)S[k]=a[k];});
-      S.swaps=a.swaps||{};S.active=a.active||null;}
+      S.swaps=a.swaps||{};S.notes=a.notes||{};S.active=a.active||null;}
     var s=JSON.parse(localStorage.getItem("stack.sessions")||"[]");
     if(Array.isArray(s))S.sessions=s;
   }catch(e){}
@@ -242,7 +264,7 @@ function save(){
   saveT=setTimeout(function(){
     try{
       localStorage.setItem("stack.app",JSON.stringify({programId:S.programId,unit:S.unit,
-        sound:S.sound,vibrate:S.vibrate,swaps:S.swaps,active:S.active}));
+        sound:S.sound,vibrate:S.vibrate,swaps:S.swaps,notes:S.notes,active:S.active}));
       localStorage.setItem("stack.sessions",JSON.stringify(S.sessions));
     }catch(e){}
   },300);
@@ -272,33 +294,64 @@ function beep(f,d,v){try{
   setTimeout(function(){c.close();},(d+.3)*1000);
 }catch(e){}}
 
-function histFor(name){
+function histFor(name,keepWarm){
   var out=[];
   for(var i=0;i<S.sessions.length;i++){
     var s=S.sessions[i];
     for(var j=0;j<s.entries.length;j++){
       if(s.entries[j].name===name){
-        var d=s.entries[j].sets.filter(function(x){return x.done&&x.w>0;});
-        if(d.length)out.push({ts:s.startedAt,sets:d});
+        var d=s.entries[j].sets.filter(function(x){
+          return x.done&&x.w>0&&(keepWarm||!x.warm);});
+        if(d.length)out.push({ts:s.startedAt,sets:d,
+          all:s.entries[j].sets.filter(function(x){return x.done&&x.w>0;})});
       }
     }
   }
   return out.sort(function(a,b){return a.ts-b.ts;});
 }
-function lastFor(name){var h=histFor(name);return h.length?h[h.length-1]:null;}
-function bestFor(name){var b=0,h=histFor(name);
+function lastFor(name){var h=histFor(name,true);return h.length?h[h.length-1]:null;}
+function bestFor(name){var b=0,h=histFor(name,false);
   h.forEach(function(x){x.sets.forEach(function(s){b=Math.max(b,e1rm(s.w,s.r));});});return b;}
+function work(sets){return sets.filter(function(s){return !s.warm;});}
+function elapsedOf(a){
+  if(!a)return 0;
+  var t=Date.now()-a.startedAt-(a.pausedTotal||0);
+  if(a.pausedAt)t-=(Date.now()-a.pausedAt);
+  return Math.max(0,t);
+}
+/* should the weight go up? true when every working set last time hit the top of the range */
+function overloadCue(name,hi){
+  if(!hi)return false;
+  var last=lastFor(name);if(!last)return false;
+  var w=work(last.sets);
+  if(w.length<2)return false;
+  return w.every(function(s){return s.r>=hi;});
+}
+function weekDots(){
+  var now=new Date();
+  var dow=(now.getDay()+6)%7; // Monday = 0
+  var mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow).getTime();
+  var days=[false,false,false,false,false,false,false];
+  S.sessions.forEach(function(s){
+    if(s.startedAt>=mon){
+      var d=new Date(s.startedAt);
+      days[(d.getDay()+6)%7]=true;
+    }
+  });
+  return{days:days,today:dow,count:days.filter(Boolean).length};
+}
 
 /* ================= ACTIONS ================= */
 function startDay(dayId){
   var day=prog().days.filter(function(d){return d.id===dayId;})[0];
   if(!day)return;
   S.active={id:"s"+Date.now(),programId:prog().id,dayId:day.id,dayName:day.name,
-    startedAt:Date.now(),entries:day.exercises.map(function(e){
+    startedAt:Date.now(),pausedAt:null,pausedTotal:0,entries:day.exercises.map(function(e){
       var nm=nameFor(e),last=lastFor(nm),sets=[];
       for(var i=0;i<e.sets;i++){var p=last&&last.sets[i];
-        sets.push({w:p?p.w:"",r:p?p.r:"",done:false});}
-      return{exId:e.id,name:nm,pattern:e.pattern,target:e.sets+" \u00D7 "+e.lo+"\u2013"+e.hi,rest:e.rest,sets:sets};
+        sets.push({w:p?p.w:"",r:p?p.r:"",done:false,warm:p?!!p.warm:false});}
+      return{exId:e.id,name:nm,pattern:e.pattern,lo:e.lo,hi:e.hi,
+        target:e.sets+" \u00D7 "+e.lo+"\u2013"+e.hi,rest:e.rest,sets:sets};
     })};
   S.summary=null;S.tab="train";save();render();
 }
@@ -310,8 +363,8 @@ function toggleSet(ei,si){
     if(!w||!r)return;
     st.w=w;st.r=r;st.done=true;st.ts=Date.now();
     var nx=en.sets[si+1];
-    if(nx&&!nx.done&&(nx.w===""||nx.w===undefined)){nx.w=w;nx.r=r;}
-    startRest(en.rest,en.name);
+    if(nx&&!nx.done&&(nx.w===""||nx.w===undefined)&&!st.warm){nx.w=w;nx.r=r;}
+    startRest(st.warm?45:en.rest,en.name+(st.warm?" \u00B7 warmup":""));
   }else{st.done=false;}
   save();render();
 }
@@ -330,7 +383,7 @@ function finish(){
   var prs=[];
   cleaned.forEach(function(e){
     var prior=bestFor(e.name),top=0;
-    e.sets.forEach(function(s){top=Math.max(top,e1rm(s.w,s.r));});
+    work(e.sets).forEach(function(s){top=Math.max(top,e1rm(s.w,s.r));});
     if(prior>0&&top>prior)prs.push(e.name);
   });
   var rec={id:S.active.id,programId:S.active.programId,dayId:S.active.dayId,
@@ -350,7 +403,7 @@ function applySwap(exId,name){
       e.sets=e.sets.map(function(s,i){
         if(s.done)return s;
         var p=last&&last.sets[i];
-        return{w:p?p.w:"",r:p?p.r:"",done:false};
+        return{w:p?p.w:"",r:p?p.r:"",done:false,warm:s.warm||false};
       });
     });
   }
@@ -366,13 +419,14 @@ function renderHead(){
   var h=document.getElementById("head"),a=S.active,right="";
   if(a){
     var sets=0,vol=0;
-    a.entries.forEach(function(e){e.sets.forEach(function(s){
+    a.entries.forEach(function(e){work(e.sets).forEach(function(s){
       if(s.done){sets++;vol+=(parseFloat(s.w)||0)*(parseInt(s.r)||0);}});});
-    var el=Date.now()-a.startedAt;
+    var el=elapsedOf(a),pz=!!a.pausedAt;
     right='<div style="display:flex;align-items:center;gap:14px">'+
       '<div class="hstat"><b>'+sets+'</b> sets</div>'+
       '<div class="hstat"><b>'+kfmt(vol)+'</b> '+S.unit+'</div>'+
-      '<div class="hclock'+(el>36e5?" over":"")+'" id="sessclock">'+elapsed(el)+'</div></div>';
+      '<button class="hclock'+(pz?" paused":(el>36e5?" over":""))+'" id="sessclock" data-act="pause">'+
+      (pz?'<span class="pdot">\u25B6</span>':'')+elapsed(el)+'</button></div>';
   }else{
     right='<div class="hstat">'+prog().days.length+' days</div>';
   }
@@ -420,6 +474,20 @@ function viewStart(){
       '<p style="color:var(--mute);font-size:14px;line-height:1.5;margin-top:6px">Pick a day and log your '+
       'first set. Every session after this one opens pre-filled with what you did last time.</p></div>';
   }
+  var wk=weekDots(),tgt=prog().target||3,NM=["M","T","W","T","F","S","S"];
+  h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline">'+
+    '<div class="eyebrow">THIS WEEK</div>'+
+    '<div style="font-family:var(--disp);font-size:17px;font-weight:600;color:'+
+    (wk.count>=tgt?"var(--pr)":"var(--mute)")+'">'+wk.count+' / '+tgt+'</div></div><div class="weekrow">';
+  for(var i=0;i<7;i++){
+    h+='<div class="wday"><div class="wpip'+(wk.days[i]?" hit":"")+(i===wk.today?" today":"")+'"></div>'+
+      '<div class="wlbl">'+NM[i]+'</div></div>';
+  }
+  h+='</div><p style="color:var(--faint);font-size:12.5px;line-height:1.5;margin-top:12px">'+
+    (wk.count>=tgt?"Week\u2019s target met. Anything more is a bonus."
+      :(wk.count===0?"Nothing yet this week. One session changes that."
+        :(tgt-wk.count)+" more to hit the week."))+'</p></div>';
+
   h+='<div class="eyebrow" style="margin:22px 2px 10px">START A SESSION</div>';
   var oldest=Infinity,suggest=p.days[0].id;
   p.days.forEach(function(d){
@@ -459,15 +527,30 @@ function cardExercise(e,ei){
 
   h+='<div class="lastline">';
   if(last){
-    h+='<span style="color:var(--faint)">Last </span>'+last.sets.map(function(s){
+    var lw=work(last.sets);
+    h+='<span style="color:var(--faint)">Last </span>'+(lw.length?lw:last.sets).map(function(s){
       return s.w+"\u00D7"+s.r;}).join('<span style="color:var(--faint)"> \u00B7 </span>');
   }else{h+='<span style="color:var(--faint)">First time on this one \u2014 set the baseline.</span>';}
-  h+='</div><div style="margin-top:10px">';
+  h+='</div>';
 
+  if(overloadCue(e.name,e.hi)){
+    h+='<div class="overload"><span>\u2191</span><span>Every set hit '+e.hi+
+      ' reps last time. Go up a notch.</span></div>';
+  }
+
+  var note=S.notes[e.name];
+  h+='<button class="notechip'+(note?"":" empty")+'" data-act="noteopen" data-v="'+ei+'">'+
+    '<span class="gear">\u2699</span><span>'+(note?esc(note):"Add machine settings")+'</span></button>';
+
+  h+='<div style="margin-top:10px">';
+
+  var wn=0;
   e.sets.forEach(function(s,si){
-    var isPR=s.done&&best>0&&e1rm(parseFloat(s.w)||0,parseInt(s.r)||0)>best;
-    h+='<div class="setrow'+(s.done?" done":"")+'">'+
-      '<div class="setnum">'+(si+1)+'</div>'+
+    var isPR=s.done&&!s.warm&&best>0&&e1rm(parseFloat(s.w)||0,parseInt(s.r)||0)>best;
+    if(!s.warm)wn++;
+    h+='<div class="setrow'+(s.done?" done":"")+(s.warm?" warm":"")+'">'+
+      '<button class="setnum" data-act="warm" data-e="'+ei+'" data-s="'+si+'">'+
+      (s.warm?"W":wn)+'</button>'+
       '<input class="num w" inputmode="decimal" value="'+esc(s.w)+'" placeholder="\u2014" '+
         (s.done?"disabled":"")+' data-in="w" data-e="'+ei+'" data-s="'+si+'">'+
       '<span class="unit">'+S.unit+'</span><span class="times">\u00D7</span>'+
@@ -487,7 +570,7 @@ function cardExercise(e,ei){
 
 function viewSummary(){
   var r=S.summary.rec,prs=S.summary.prs,dur=r.endedAt-r.startedAt,sets=0,vol=0;
-  r.entries.forEach(function(e){e.sets.forEach(function(s){sets++;vol+=s.w*s.r;});});
+  r.entries.forEach(function(e){work(e.sets).forEach(function(s){sets++;vol+=s.w*s.r;});});
   var under=dur<=36e5;
   var h='<div class="pad"><div class="card"><div class="eyebrow">SESSION LOGGED</div>'+
    '<div style="font-family:var(--disp);font-size:35px;font-weight:700;margin-top:2px">'+esc(r.dayName)+'</div>'+
@@ -512,7 +595,7 @@ function viewHistory(){
   var h='<div class="pad">';
   S.sessions.forEach(function(s){
     var sets=0,vol=0;
-    s.entries.forEach(function(e){e.sets.forEach(function(x){sets++;vol+=x.w*x.r;});});
+    s.entries.forEach(function(e){work(e.sets).forEach(function(x){sets++;vol+=x.w*x.r;});});
     var open=S.openHist===s.id;
     h+='<div class="card"><button class="histhead" data-act="hist" data-v="'+s.id+'">'+
       '<div><div style="font-family:var(--disp);font-size:23px;font-weight:600">'+esc(s.dayName)+'</div>'+
@@ -524,7 +607,7 @@ function viewHistory(){
       s.entries.forEach(function(e){
         h+='<div style="margin-bottom:10px"><div style="font-size:14px;font-weight:500">'+esc(e.name)+'</div>'+
           '<div style="color:var(--mute);font-size:13px;margin-top:2px">'+
-          e.sets.map(function(x){return x.w+"\u00D7"+x.r;}).join('<span style="color:var(--faint)"> \u00B7 </span>')+'</div></div>';
+          e.sets.map(function(x){return (x.warm?"<span style=\'color:var(--faint)\'>"+x.w+"\u00D7"+x.r+"w</span>":x.w+"\u00D7"+x.r);}).join('<span style="color:var(--faint)"> \u00B7 </span>')+'</div></div>';
       });
       h+='<div style="font-size:12px;color:var(--faint);margin-top:6px">'+elapsed(s.endedAt-s.startedAt)+' total</div>'+
         '<button class="dellink" data-act="histdel" data-v="'+s.id+'">Delete session</button></div>';
@@ -537,12 +620,13 @@ function viewHistory(){
 /* ---- PROGRESS ---- */
 function viewProgress(){
   var counts={};
-  S.sessions.forEach(function(s){s.entries.forEach(function(e){counts[e.name]=(counts[e.name]||0)+1;});});
+  S.sessions.forEach(function(s){s.entries.forEach(function(e){
+    if(work(e.sets).length)counts[e.name]=(counts[e.name]||0)+1;});});
   var names=Object.keys(counts).sort(function(a,b){return counts[b]-counts[a];});
   if(!names.length)return '<div class="empty"><h3>Nothing to chart yet</h3><p>After two sessions of the same '+
     'exercise, this shows whether the number is actually moving. That\u2019s the only question that matters.</p></div>';
   var sel=(S.progSel&&names.indexOf(S.progSel)>=0)?S.progSel:names[0];
-  var pts=histFor(sel).map(function(hx){
+  var pts=histFor(sel,false).map(function(hx){
     var best=0,bw=0,br=0,vol=0;
     hx.sets.forEach(function(s){var v=e1rm(s.w,s.r);vol+=s.w*s.r;if(v>best){best=v;bw=s.w;br=s.r;}});
     return{ts:hx.ts,val:best,w:bw,r:br,vol:vol};
@@ -664,9 +748,9 @@ function renderTimer(){
 }
 
 function tick(){
-  if(S.active){
+  if(S.active&&!S.active.pausedAt){
     var c=document.getElementById("sessclock");
-    if(c){var el=Date.now()-S.active.startedAt;c.textContent=elapsed(el);
+    if(c){var el=elapsedOf(S.active);c.textContent=elapsed(el);
       if(el>36e5)c.classList.add("over");}
   }
   if(!S.timer)return;
@@ -696,6 +780,7 @@ setInterval(tick,250);
 function renderSheet(){
   var sh=document.getElementById("sheet");
   if(S.sheet===null||S.sheet===undefined){sh.style.display="none";sh.innerHTML="";return;}
+  if(S.sheetType==="note")return renderNoteSheet(sh);
   var e=S.active.entries[S.sheet];
   var opts=LIB[e.pattern]||[];
   var h='<div class="sheetbody"><div class="eyebrow" style="margin-bottom:12px">SWAP EXERCISE</div>'+
@@ -709,6 +794,20 @@ function renderSheet(){
     '<button class="mini" style="padding:0 16px" data-act="swapcustom">Use</button></div>'+
     '<button class="ghost" data-act="sheetclose">Cancel</button></div>';
   sh.innerHTML=h;sh.style.display="flex";
+}
+
+function renderNoteSheet(sh){
+  var e=S.active.entries[S.sheet],cur=S.notes[e.name]||"";
+  sh.innerHTML='<div class="sheetbody"><div class="eyebrow" style="margin-bottom:12px">MACHINE SETTINGS</div>'+
+    '<p style="color:var(--faint);font-size:13px;margin-bottom:14px;line-height:1.5">'+
+    'Seat height, pin, pad position \u2014 whatever you\u2019d otherwise re-guess every week. '+
+    'Saved against '+esc(e.name)+' and shown every time it comes up.</p>'+
+    '<input class="tinput" id="notefield" style="width:100%" placeholder="e.g. seat 4 \u00B7 pin 3 \u00B7 pad low" value="'+esc(cur)+'">'+
+    '<button class="mini" style="width:100%;height:44px;margin-top:12px" data-act="notesave">Save</button>'+
+    (cur?'<button class="dellink" data-act="noteclear">Clear this note</button>':'')+
+    '<button class="ghost" data-act="sheetclose">Cancel</button></div>';
+  sh.style.display="flex";
+  setTimeout(function(){var f=document.getElementById("notefield");if(f)f.focus();},60);
 }
 
 /* ================= EVENTS ================= */
@@ -728,7 +827,23 @@ document.addEventListener("click",function(ev){
   else if(a==="remset"){
     var e2=S.active.entries[+v];if(e2.sets.length>1)e2.sets.pop();save();render();}
   else if(a==="rest"){var e3=S.active.entries[+v];startRest(e3.rest,e3.name);}
-  else if(a==="swapopen"){S.sheet=+v;renderSheet();}
+  else if(a==="swapopen"){S.sheet=+v;S.sheetType="swap";renderSheet();}
+  else if(a==="noteopen"){S.sheet=+v;S.sheetType="note";renderSheet();}
+  else if(a==="notesave"){
+    var nf=document.getElementById("notefield"),nm=S.active.entries[S.sheet].name;
+    if(nf){var val=nf.value.trim();
+      if(val)S.notes[nm]=val;else delete S.notes[nm];}
+    S.sheet=null;save();render();}
+  else if(a==="noteclear"){
+    delete S.notes[S.active.entries[S.sheet].name];S.sheet=null;save();render();}
+  else if(a==="warm"){
+    var we=S.active.entries[+t.dataset.e],ws=we.sets[+t.dataset.s];
+    if(!ws.done){ws.warm=!ws.warm;save();render();}}
+  else if(a==="pause"){
+    var ac=S.active;
+    if(ac.pausedAt){ac.pausedTotal=(ac.pausedTotal||0)+(Date.now()-ac.pausedAt);ac.pausedAt=null;}
+    else{ac.pausedAt=Date.now();}
+    save();renderHead();}
   else if(a==="swappick"){applySwap(S.active.entries[S.sheet].exId,v);}
   else if(a==="swapcustom"){
     var c=document.getElementById("customex");
