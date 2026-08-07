@@ -396,6 +396,25 @@ function finish(){
   S.active=null;S.timer=null;S.timerOpen=false;save();render();
 }
 
+/* every exercise the day should have, logged or not, in program order */
+function editList(rec){
+  var pr=PROGRAMS[rec.programId],day=null,out=[],used={};
+  if(pr)pr.days.forEach(function(d){if(d.id===rec.dayId)day=d;});
+  if(day){
+    day.exercises.forEach(function(e){
+      var idx=-1;
+      rec.entries.forEach(function(x,i){if(x.exId===e.id)idx=i;});
+      if(idx>=0)used[idx]=1;
+      out.push({exId:e.id,name:idx>=0?rec.entries[idx].name:nameFor(e),pattern:e.pattern,
+        lo:e.lo,hi:e.hi,rest:e.rest,target:e.sets+" \u00D7 "+e.lo+"\u2013"+e.hi,idx:idx});
+    });
+  }
+  rec.entries.forEach(function(x,i){
+    if(!used[i])out.push({exId:x.exId,name:x.name,pattern:x.pattern,lo:x.lo,hi:x.hi,
+      rest:x.rest||90,target:x.target||"",idx:i});
+  });
+  return out;
+}
 function findHist(id){
   var out=null;
   S.sessions.forEach(function(s){if(s.id===id)out=s;});
@@ -649,31 +668,41 @@ function viewHistory(){
     if(open){
       var editing=(S.editHist===s.id),newest=(S.sessions[0]&&S.sessions[0].id===s.id);
       h+='<div style="margin-top:12px;border-top:1px solid var(--edgeSoft);padding-top:12px">';
-      s.entries.forEach(function(e,ei){
-        h+='<div style="margin-bottom:'+(editing?14:10)+'px">'+
-          '<div style="font-size:14px;font-weight:500">'+esc(e.name)+'</div>';
-        if(editing){
-          h+='<div style="margin-top:6px">';
-          e.sets.forEach(function(x,si){
-            h+='<div class="setrow'+(x.warm?" warm":"")+'">'+
-              '<button class="setnum" data-act="hwarm" data-sid="'+s.id+'" data-e="'+ei+'" data-s="'+si+'">'+
-              (x.warm?"W":(si+1))+'</button>'+
-              '<input class="num w" inputmode="decimal" value="'+esc(x.w)+'" '+
-                'data-in="w" data-sid="'+s.id+'" data-e="'+ei+'" data-s="'+si+'">'+
-              '<span class="unit">'+S.unit+'</span><span class="times">\u00D7</span>'+
-              '<input class="num r" inputmode="numeric" value="'+esc(x.r)+'" '+
-                'data-in="r" data-sid="'+s.id+'" data-e="'+ei+'" data-s="'+si+'">'+
-              '<span class="unit">reps</span><div class="spacer"></div>'+
-              '<button class="check" style="color:var(--faint)" data-act="hdelset" data-sid="'+s.id+
-                '" data-e="'+ei+'" data-s="'+si+'">\u2715</button></div>';
-          });
+      if(editing){
+        editList(s).forEach(function(m){
+          var en=(m.idx>=0)?s.entries[m.idx]:null;
+          h+='<div style="margin-bottom:16px">'+
+            '<div style="font-size:14px;font-weight:500'+(en?'':';color:var(--faint)')+'">'+esc(m.name)+
+            (m.target?' <span class="target" style="font-size:12px">'+m.target+'</span>':'')+'</div>';
+          if(en){
+            h+='<div style="margin-top:6px">';
+            en.sets.forEach(function(x,si){
+              h+='<div class="setrow'+(x.warm?" warm":"")+'">'+
+                '<button class="setnum" data-act="hwarm" data-sid="'+s.id+'" data-e="'+m.idx+'" data-s="'+si+'">'+
+                (x.warm?"W":(si+1))+'</button>'+
+                '<input class="num w" inputmode="decimal" value="'+esc(x.w)+'" '+
+                  'data-in="w" data-sid="'+s.id+'" data-e="'+m.idx+'" data-s="'+si+'">'+
+                '<span class="unit">'+S.unit+'</span><span class="times">\u00D7</span>'+
+                '<input class="num r" inputmode="numeric" value="'+esc(x.r)+'" '+
+                  'data-in="r" data-sid="'+s.id+'" data-e="'+m.idx+'" data-s="'+si+'">'+
+                '<span class="unit">reps</span><div class="spacer"></div>'+
+                '<button class="check" style="color:var(--faint)" data-act="hdelset" data-sid="'+s.id+
+                  '" data-e="'+m.idx+'" data-s="'+si+'">\u2715</button></div>';
+            });
+            h+='</div>';
+          }else{
+            h+='<div style="color:var(--faint);font-size:12.5px;margin:4px 0 8px">Not logged this session</div>';
+          }
+          h+='<button class="mini" data-act="haddset" data-sid="'+s.id+'" data-ex="'+esc(m.exId)+'">+ Set</button>';
           h+='</div>';
-        }else{
-          h+='<div style="color:var(--mute);font-size:13px;margin-top:2px">'+
-            e.sets.map(function(x){return (x.warm?"<span style=\'color:var(--faint)\'>"+x.w+"\u00D7"+x.r+"w</span>":x.w+"\u00D7"+x.r);}).join('<span style="color:var(--faint)"> \u00B7 </span>')+'</div>';
-        }
-        h+='</div>';
-      });
+        });
+      }else{
+        s.entries.forEach(function(e){
+          h+='<div style="margin-bottom:10px"><div style="font-size:14px;font-weight:500">'+esc(e.name)+'</div>'+
+            '<div style="color:var(--mute);font-size:13px;margin-top:2px">'+
+            e.sets.map(function(x){return (x.warm?"<span style=\'color:var(--faint)\'>"+x.w+"\u00D7"+x.r+"w</span>":x.w+"\u00D7"+x.r);}).join('<span style="color:var(--faint)"> \u00B7 </span>')+'</div></div>';
+        });
+      }
       h+='<div style="font-size:12px;color:var(--faint);margin-top:6px">'+elapsed(s.endedAt-s.startedAt)+' total</div>';
       if(editing){
         h+='<button class="mini" style="width:100%;height:44px;margin-top:12px;color:var(--amber);'+
@@ -978,13 +1007,30 @@ document.addEventListener("click",function(ev){
   else if(a==="hwarm"){
     var hs=findHist(t.dataset.sid);
     if(hs){var st=hs.entries[+t.dataset.e].sets[+t.dataset.s];st.warm=!st.warm;save();renderBody();}}
+  else if(a==="haddset"){
+    var hr=findHist(t.dataset.sid);
+    if(hr){
+      var exid=t.dataset.ex,idx=-1,meta=null;
+      hr.entries.forEach(function(x,i){if(x.exId===exid)idx=i;});
+      editList(hr).forEach(function(m){if(m.exId===exid)meta=m;});
+      if(idx<0){
+        hr.entries.push({exId:exid,name:meta?meta.name:exid,pattern:meta?meta.pattern:"",
+          lo:meta?meta.lo:null,hi:meta?meta.hi:null,target:meta?meta.target:"",
+          rest:meta?meta.rest:90,sets:[]});
+        idx=hr.entries.length-1;
+      }
+      var en=hr.entries[idx],prev=en.sets[en.sets.length-1],lf=lastFor(en.name);
+      var seed=prev||(lf?lf.sets[lf.sets.length-1]:null);
+      en.sets.push({w:seed?seed.w:0,r:seed?seed.r:0,done:true,warm:false});
+      save();renderBody();
+    }}
   else if(a==="hdelset"){
     var hd=findHist(t.dataset.sid);
     if(hd){
       var en=hd.entries[+t.dataset.e];
       en.sets.splice(+t.dataset.s,1);
       if(!en.sets.length)hd.entries.splice(+t.dataset.e,1);
-      if(!hd.entries.length){
+      if(!hd.entries.length&&S.editHist!==hd.id){
         S.sessions=S.sessions.filter(function(x){return x.id!==hd.id;});
         S.openHist=null;S.editHist=null;
       }
